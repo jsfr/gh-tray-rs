@@ -131,6 +131,7 @@ query($searchQuery: String!) {
         isInMergeQueue
         autoMergeRequest { enabledAt }
         stackEntry { position stack { size } }
+        labels(first: 20) { nodes { name } }
       }
     }
   }
@@ -221,6 +222,13 @@ fn parse_pull_request(node: &serde_json::Value) -> Option<PullRequest> {
         auto_merge_enabled: !node["autoMergeRequest"].is_null(),
         approved_by_other: false,
         stack: parse_stack(node),
+        is_labelled_stale: node["labels"]["nodes"].as_array().is_some_and(|labels| {
+            labels.iter().any(|label| {
+                label["name"]
+                    .as_str()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("stale"))
+            })
+        }),
     })
 }
 
@@ -856,6 +864,19 @@ mod tests {
             parse_single(&node.to_string(), "me").mine[0].stack,
             Some((5, 7))
         );
+    }
+
+    #[test]
+    fn parses_stale_label() {
+        let mut node: serde_json::Value =
+            serde_json::from_str(&review_node("me", "", "", "")).unwrap();
+        assert!(!parse_single(&node.to_string(), "me").mine[0].is_labelled_stale);
+
+        node["labels"] = serde_json::json!({ "nodes": [{ "name": "bug" }] });
+        assert!(!parse_single(&node.to_string(), "me").mine[0].is_labelled_stale);
+
+        node["labels"] = serde_json::json!({ "nodes": [{ "name": "bug" }, { "name": "Stale" }] });
+        assert!(parse_single(&node.to_string(), "me").mine[0].is_labelled_stale);
     }
 
     #[test]

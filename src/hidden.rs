@@ -113,6 +113,7 @@ mod tests {
             auto_merge_enabled: false,
             approved_by_other: false,
             stack: None,
+            is_labelled_stale: false,
         }
     }
 

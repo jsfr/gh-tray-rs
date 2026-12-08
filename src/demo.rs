@@ -111,7 +111,7 @@ pub fn demo_pull_requests() -> PullRequestGroup {
                 ),
                 Some(ViewerReviewState::Commented),
             ),
-            make_pr(
+            labelled_stale(make_pr(
                 12,
                 "demo/docs",
                 "Update API documentation",
@@ -119,7 +119,7 @@ pub fn demo_pull_requests() -> PullRequestGroup {
                 None,
                 None,
                 false,
-            ),
+            )),
         ],
         hidden: Vec::new(),
     }
@@ -150,6 +150,7 @@ fn make_pr(
         auto_merge_enabled: false,
         approved_by_other: false,
         stack: None,
+        is_labelled_stale: false,
     }
 }
 
@@ -177,6 +178,13 @@ fn queued(pr: PullRequest) -> PullRequest {
 fn auto_merging(pr: PullRequest) -> PullRequest {
     PullRequest {
         auto_merge_enabled: true,
+        ..pr
+    }
+}
+
+fn labelled_stale(pr: PullRequest) -> PullRequest {
+    PullRequest {
+        is_labelled_stale: true,
         ..pr
     }
 }

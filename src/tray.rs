@@ -1,6 +1,11 @@
 use crate::types::*;
 use muda::{ContextMenu, IsMenuItem, Menu, MenuId, MenuItem, PredefinedMenuItem, Submenu};
-use objc2_app_kit::{NSEventModifierFlags, NSMenu};
+use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
+use objc2_app_kit::{
+    NSEventModifierFlags, NSFont, NSFontAttributeName, NSFontDescriptorSymbolicTraits, NSMenu,
+};
+use objc2_foundation::{NSAttributedString, NSDictionary, NSString};
 use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use tray_icon::Icon;
@@ -424,10 +429,10 @@ fn append_by_repo(
         // Repo header (disabled menu item, acts as label)
         menu.push(&MenuItem::new(repo_label(repo, ambiguous), false, None));
 
-        for (_, label, action) in repo_rows {
+        for (pr, label, action) in repo_rows {
             let item = MenuItem::new(label, true, None);
             actions.insert(item.id().clone(), action.clone());
-            append_indented(menu, &item);
+            append_indented(menu, &item, pr);
         }
     }
 }
@@ -478,16 +483,35 @@ fn hidden_label(pr: &PullRequest, conditions: &[HideCondition]) -> String {
     )
 }
 
-/// Append an item one indentation level in, under its repo header.
-fn append_indented(menu: &impl Rows, item: &MenuItem) {
+/// Append a PR's item one indentation level in, under its repo header. A PR
+/// labelled stale shows in italics.
+fn append_indented(menu: &impl Rows, item: &MenuItem, pr: &PullRequest) {
     menu.push(item);
 
-    // muda has no indentation API, so set it on the NSMenuItem it just added
+    // muda has no indentation or font API, so set them on the NSMenuItem it just added
     // SAFETY: `ns_menu` points to the NSMenu that `menu` owns and keeps alive.
     let ns_menu = unsafe { &*menu.ns_menu().cast::<NSMenu>() };
-    if let Some(ns_item) = ns_menu.itemAtIndex(ns_menu.numberOfItems() - 1) {
-        ns_item.setIndentationLevel(1);
+    let Some(ns_item) = ns_menu.itemAtIndex(ns_menu.numberOfItems() - 1) else {
+        return;
+    };
+    ns_item.setIndentationLevel(1);
+    if pr.is_labelled_stale {
+        ns_item.setAttributedTitle(Some(&italic(&ns_item.title())));
     }
+}
+
+/// `text` in the italic variant of the menu font.
+fn italic(text: &NSString) -> Retained<NSAttributedString> {
+    let font = NSFont::menuFontOfSize(0.0);
+    let descriptor = font
+        .fontDescriptor()
+        .fontDescriptorWithSymbolicTraits(NSFontDescriptorSymbolicTraits::TraitItalic);
+    let italic = NSFont::fontWithDescriptor_size(&descriptor, font.pointSize()).unwrap_or(font);
+    // SAFETY: NSFontAttributeName is an immutable static string.
+    let key = unsafe { NSFontAttributeName };
+    let attributes = NSDictionary::<NSString, AnyObject>::from_slices(&[key], &[&italic]);
+    // SAFETY: NSFontAttributeName takes an NSFont.
+    unsafe { NSAttributedString::new_with_attributes(text, &attributes) }
 }
 
 #[cfg(test)]
@@ -589,6 +613,20 @@ mod tests {
 
         pr.stack = None;
         assert_eq!(display_title(&pr), "[A] PR 1");
+    }
+
+    #[test]
+    fn italic_uses_an_italic_menu_font() {
+        let text = italic(&NSString::from_str("PR 1"));
+        assert_eq!(text.string().to_string(), "PR 1");
+
+        // SAFETY: NSFontAttributeName is an immutable static string.
+        let key = unsafe { NSFontAttributeName };
+        let font = unsafe { text.attribute_atIndex_effectiveRange(key, 0, std::ptr::null_mut()) }
+            .and_then(|font| font.downcast::<NSFont>().ok())
+            .expect("font attribute");
+        let traits = font.fontDescriptor().symbolicTraits();
+        assert!(traits.contains(NSFontDescriptorSymbolicTraits::TraitItalic));
     }
 
     #[test]
@@ -694,6 +732,7 @@ mod tests {
             auto_merge_enabled: false,
             approved_by_other: false,
             stack: None,
+            is_labelled_stale: false,
         }
     }
 

@@ -44,6 +44,8 @@ pub struct PullRequest {
     /// Position in a PR stack and the stack's size, both counted from 1 and
     /// counting merged PRs. `None` when the PR is not in a stack.
     pub stack: Option<(u32, u32)>,
+    /// The PR has a label named "stale", in any case.
+    pub is_labelled_stale: bool,
 }
 
 /// A change a hidden Review PR waits for before it comes back.
@@ -186,6 +188,7 @@ mod tests {
             auto_merge_enabled: false,
             approved_by_other: false,
             stack: None,
+            is_labelled_stale: false,
         }
     }
 }
