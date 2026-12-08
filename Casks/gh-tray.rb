@@ -1,9 +1,9 @@
 cask "gh-tray" do
   arch arm: "aarch64", intel: "x86_64"
 
-  version "0.0.21"
-  sha256 arm:   "b34ca3e36e20fa67bbeaa026cb0edb632fe2ae4ed28eb547b99bd691bd97b3da",
-         intel: "1818bdd748416ab3132734e2a60f8b9244e66b8b635fc543d3fcac2e0d730fe5"
+  version "0.0.22"
+  sha256 arm:   "52f1b3099b0d02aa5f2328add11e345744c4f50251fd17e79a1c5b66aabe211c",
+         intel: "a9f5bc4132f59089a49c0dc2e2cf457f3a8892eeba1ac0b9188e351d5b845306"
 
   url "https://github.com/jsfr/gh-tray-rs/releases/download/v#{version}/gh-tray-#{arch}-apple-darwin.tar.gz"
   name "gh-tray"
